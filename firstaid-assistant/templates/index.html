@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>First-Aid Quick Guide</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <header class="sos" role="banner">
+    <div class="sos-text"><strong>Emergency?</strong> <span>Do not wait for this app. Call now.</span></div>
+    <div class="sos-actions">
+      <select id="region" aria-label="Country for emergency numbers"></select>
+      <a id="sos-call" class="sos-btn" href="tel:112">Call 112</a>
+    </div>
+  </header>
+
+  <div class="shell">
+    <nav class="nav" aria-label="Main">
+      <a class="brand" href="#home"><span class="brand-mark" aria-hidden="true">+</span><span>First-Aid<br>Quick Guide</span></a>
+      <a href="#home" data-route="home">Home</a>
+      <a href="#ask" data-route="ask">Ask</a>
+      <a href="#guides" data-route="guides">Guides</a>
+      <a href="#emergency" data-route="emergency">Emergency</a>
+      <a href="#search" data-route="search">Search</a>
+      <a href="#faq" data-route="faq">FAQ</a>
+      <a href="#about" data-route="about">About</a>
+    </nav>
+
+    <main id="main" tabindex="-1">
+      <section id="view-home" class="view">
+        <h1>What happened?</h1>
+        <p class="lead">Describe the injury in your own words. You will get verified first-aid steps, with sources.</p>
+        <form class="askbox" data-ask>
+          <label class="sr" for="home-input">Describe the injury or emergency</label>
+          <textarea id="home-input" rows="3" maxlength="500" placeholder="For example: my son burned his hand on a hot pan"></textarea>
+          <div class="askbox-row">
+            <button type="button" class="btn ghost mic" data-mic aria-label="Speak your question">Speak</button>
+            <button class="btn primary" type="submit">Get first-aid steps</button>
+          </div>
+        </form>
+        <div class="chips" id="chips" aria-label="Quick topics"></div>
+
+        <h2>Guides by injury</h2>
+        <div class="grid" id="home-cats"></div>
+
+        <h2>How answers are made</h2>
+        <ol class="flow">
+          <li><strong>Emergency check.</strong> Fixed safety rules look for life-threatening signs first.</li>
+          <li><strong>Match.</strong> Your words are matched to a verified guide in the database.</li>
+          <li><strong>Retrieve.</strong> The steps come straight from that guide, with sources.</li>
+          <li><strong>Simplify (optional).</strong> An AI model may add a short summary. It cannot change the steps.</li>
+        </ol>
+        <div id="mode-badge" class="badge"></div>
+      </section>
+
+      <section id="view-ask" class="view" hidden>
+        <h1>Ask the assistant</h1>
+        <div id="chat" class="chat" aria-live="polite"></div>
+        <form class="askbox sticky" data-ask>
+          <label class="sr" for="chat-input">Describe the injury or emergency</label>
+          <textarea id="chat-input" rows="2" maxlength="500" placeholder="Describe what happened"></textarea>
+          <div class="askbox-row">
+            <button type="button" class="btn ghost mic" data-mic aria-label="Speak your question">Speak</button>
+            <button class="btn primary" type="submit">Send</button>
+          </div>
+        </form>
+      </section>
+
+      <section id="view-guides" class="view" hidden>
+        <h1>First-aid guides</h1>
+        <div class="grid" id="guide-cats"></div>
+        <div id="guide-detail"></div>
+      </section>
+
+      <section id="view-emergency" class="view" hidden>
+        <h1>Emergency assistance</h1>
+        <div class="alert-card">
+          <h2>Call emergency services immediately if the person:</h2>
+          <ul>
+            <li>is not responding or not breathing normally</li>
+            <li>cannot cough, speak or breathe because of choking</li>
+            <li>is bleeding heavily or the bleeding will not stop</li>
+            <li>has swelling of the face or throat, or trouble breathing after an allergic trigger</li>
+            <li>has chest pain, signs of a stroke, a seizure, or may have been poisoned</li>
+            <li>has a burn from chemicals or electricity, or a bone through the skin</li>
+          </ul>
+          <a class="sos-btn big" id="em-call" href="tel:112">Call 112</a>
+        </div>
+        <h2>Emergency numbers</h2>
+        <div id="numbers" class="table-wrap"></div>
+        <h2>When you call</h2>
+        <ul class="plain">
+          <li>Say where you are and what happened.</li>
+          <li>Say how many people are hurt and whether they are breathing.</li>
+          <li>Put the phone on speaker and follow the call-taker's instructions.</li>
+          <li>Do not hang up until they tell you to.</li>
+        </ul>
+      </section>
+
+      <section id="view-search" class="view" hidden>
+        <h1>Search</h1>
+        <form id="search-form" class="searchbar" role="search">
+          <label class="sr" for="search-input">Search guides</label>
+          <input id="search-input" type="search" placeholder="Search guides, steps and questions">
+          <button class="btn primary" type="submit">Search</button>
+        </form>
+        <div id="search-results"></div>
+      </section>
+
+      <section id="view-faq" class="view" hidden>
+        <h1>Frequently asked questions</h1>
+        <div id="faq-list"></div>
+      </section>
+
+      <section id="view-about" class="view" hidden>
+        <h1>About this project</h1>
+        <p class="lead">The First-Aid Quick-Guide Assistant helps people act in the first minutes of an injury, using verified published guidance.</p>
+        <h2>How it is built</h2>
+        <ul class="plain">
+          <li><strong>Frontend:</strong> HTML, CSS and JavaScript. Voice uses the browser's Web Speech API where available.</li>
+          <li><strong>Backend:</strong> Python Flask with a JSON API.</li>
+          <li><strong>Database:</strong> SQLite with categories, steps, sources, emergency rules and FAQs.</li>
+          <li><strong>AI:</strong> optional and provider-independent. It only rewrites verified steps as a short summary and its output is checked by a safety filter.</li>
+        </ul>
+        <h2>Safety design</h2>
+        <ul class="plain">
+          <li>Emergency detection runs first, on fixed rules, and never waits for questions or for an AI model.</li>
+          <li>Steps always come from the verified database. The AI cannot add, remove or change them.</li>
+          <li>The app does not diagnose and does not give medicine doses.</li>
+        </ul>
+        <h2>Sources</h2>
+        <ul class="plain" id="about-sources"></ul>
+        <div class="note"><strong>Important.</strong> This app gives general first-aid information. It is not a medical device and not a substitute for professional care or a first-aid course.</div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="foot">This is general first-aid information, not professional medical advice or a diagnosis. In an emergency, call your local emergency number first.</footer>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
