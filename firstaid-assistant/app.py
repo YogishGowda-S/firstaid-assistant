@@ -44,7 +44,7 @@ def create_app(db_path=None, llm=None):
         return {"query": query, "status": status, "mode": "basic",
                 "emergency": {"active": False, "reason": None, "message": None, "numbers": nums},
                 "category": None, "guidance": None, "infant_guidance": None, "default_variant": "general",
-                "ai_summary": None, "related": [], "sources": [], "message": None, "disclaimer": DISCLAIMER}
+                "ai": None, "related": [], "sources": [], "message": None, "disclaimer": DISCLAIMER}
 
     # ------------------------------------------------------------------ pages
     @app.get("/")
@@ -165,7 +165,7 @@ def create_app(db_path=None, llm=None):
 
         if res["status"] == "emergency_generic":
             res["emergency"]["message"] = f"Call {nums['general']} now."
-            res["related"] = [{k: retriever.categories[s][k] for k in ("slug", "name", "icon")} for s, _, _ in ranked[:2]]
+            res["related"] = []  # never suggest unrelated guides during an emergency without a verified guide
             log(query, "emergency_generic", None, True, "basic")
             return jsonify(res)
 
@@ -183,16 +183,17 @@ def create_app(db_path=None, llm=None):
                           for s, _, _ in ranked if s != slug][:3]
         res["age_group"] = age
 
-        # 3. Optional LLM: plain-language summary of the verified content only.
+        # 3. Optional LLM: rewrites the verified guide as the main answer (strictly validated, else fallback).
         used = res["infant_guidance"] if res["default_variant"] == "infant" else res["guidance"]
         payload = {"category": cat["name"], "emergency": res["emergency"]["active"],
                    "emergency_number": nums["general"], "age_group": age,
-                   "steps": used["step"], "avoid": used["avoid"], "call_emergency_if": used["emergency"]}
-        summary = llm_client.summarise(query, payload)
-        if summary:
-            res.update(ai_summary=summary, mode="llm")
+                   "guidance": {"steps": used["step"], "avoid": used["avoid"],
+                                "see_doctor": used["see_doctor"], "call_emergency": used["emergency"]}}
+        ai = llm_client.answer(query, payload)
+        if ai:
+            res.update(ai=ai, ai_variant=res["default_variant"], mode="llm")
         elif llm_client.enabled:
-            res["ai_note"] = getattr(llm_client, "last_error", None) or "summary unavailable"
+            res["ai_note"] = getattr(llm_client, "last_error", None) or "answer unavailable"
         log(query, "ok", slug, res["emergency"]["active"], res["mode"])
         return jsonify(res)
 
