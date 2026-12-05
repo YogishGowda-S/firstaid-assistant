@@ -125,21 +125,36 @@
         if (d.infant_guidance) parts.push(el("div", { class: "tabs", role: "group", "aria-label": "Age group" },
           el("button", { type: "button", "aria-pressed": variant === "general", onclick: () => { variant = "general"; draw(); } }, "Adult or child over 1"),
           el("button", { type: "button", "aria-pressed": variant === "infant", onclick: () => { variant = "infant"; draw(); } }, "Baby under 1 year")));
-        if (d.ai_summary) parts.push(el("div", { class: "ai-box" }, el("strong", {}, "In short: "), d.ai_summary,
-          el("small", {}, "AI-written summary of the verified steps below. The steps are the reference.")));
         parts.push(...guideBody(g, d.category.immediate_action));
         holder.replaceChildren(...parts.filter(Boolean));
         holder.dataset.speech = plainText(d, g);
       };
       draw();
-      body.append(el("h2", {}, d.category.icon + " " + d.category.name), holder, sourcesBlock(d.sources));
+      body.append(el("h2", {}, d.category.icon + " " + d.category.name));
+      let speech = () => holder.dataset.speech;
+      if (d.ai) {
+        const a = d.ai;
+        if (d.ai_variant === "infant") body.append(el("p", { class: "muted" }, "Guidance for a baby under 1 year"));
+        body.append(el("div", { class: "ai-box big" }, el("p", {}, a.answer)),
+          el("h2", {}, "What to do"), stepsList(a.steps),
+          panel("avoid", "What to avoid", a.avoid),
+          panel("doctor", "See a doctor or urgent care if", a.see_doctor),
+          panel("call", "Call emergency services if", a.call_emergency),
+          el("p", { class: "muted" }, "Written by AI from the verified guide below. If anything differs, follow the verified reference."),
+          el("details", { class: "ref" }, el("summary", {}, "Verified reference steps (source text)"), holder));
+        const aiText = [d.emergency.active ? "Emergency. " + d.emergency.message : "", a.answer, ...a.steps.map((s, i) => `Step ${i + 1}. ${s}`)].join(" ");
+        speech = () => aiText;
+      } else {
+        body.append(holder);
+      }
+      body.append(sourcesBlock(d.sources));
       if (d.related.length) body.append(el("div", { class: "related" }, el("span", {}, "Related: "),
         d.related.map(r => el("a", { class: "chip", href: "#guides/" + r.slug }, r.name))));
       nodes.push(body);
       nodes.push(el("div", { class: "answer-foot" },
-        el("button", { class: "btn small ghost", type: "button", onclick: () => speak(holder.dataset.speech) }, "Read aloud"),
+        el("button", { class: "btn small ghost", type: "button", onclick: () => speak(speech()) }, "Read aloud"),
         el("button", { class: "btn small ghost", type: "button", onclick: () => speechSynthesis && speechSynthesis.cancel() }, "Stop"),
-        el("span", {}, d.mode === "llm" ? "AI summary + verified guide" : "Verified guide" + (d.ai_note ? " (AI: " + d.ai_note + ")" : "")), " · ", d.disclaimer));
+        el("span", {}, d.mode === "llm" ? "AI answer, grounded in the verified guide" : "Verified guide" + (d.ai_note ? " (AI: " + d.ai_note + ")" : "")), " · ", d.disclaimer));
     } else {
       const cls = d.status === "emergency_generic" ? "notice error" : "notice";
       body.append(el("div", { class: cls }, d.message || "Something went wrong."));
