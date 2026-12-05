@@ -143,3 +143,7 @@ summary{cursor:pointer;font-weight:700}
   h1{font-size:1.6rem}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.ai-box.big{font-size:1.1rem;font-weight:700;margin:0 0 10px}
+.ai-box p{margin:0}
+.muted{color:var(--muted);font-size:.92rem}
+.ref{margin-top:14px}
