@@ -120,16 +120,18 @@ class LLMClient:
             headers = {"Content-Type": "application/json"}
             if self.api_key:
                 headers["Authorization"] = f"Bearer {self.api_key}"
-            r = requests.post(f"{self.base_url}/chat/completions", headers=headers, timeout=self.timeout, json={
-                "model": self.model, "temperature": 0.2, "max_tokens": 200,
-                "messages": [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": user}]})
+            body = {"model": self.model, "temperature": 0.2, "max_tokens": 800,
+                    "messages": [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": user}]}
+            if "gpt-oss" in self.model:
+                body["reasoning_effort"] = "low"  # keep thinking short so the summary is not cut off
+            r = requests.post(f"{self.base_url}/chat/completions", headers=headers, timeout=self.timeout, json=body)
             if not r.ok:
                 raise RuntimeError(f"HTTP {r.status_code}: {r.text[:120]}")
             return r.json()["choices"][0]["message"]["content"]
         if self.provider == "anthropic":
             r = requests.post(f"{self.base_url}/v1/messages", timeout=self.timeout, headers={
                 "x-api-key": self.api_key, "anthropic-version": "2023-06-01", "content-type": "application/json"},
-                json={"model": self.model, "max_tokens": 200, "temperature": 0.2, "system": SYSTEM_PROMPT,
+                json={"model": self.model, "max_tokens": 400, "temperature": 0.2, "system": SYSTEM_PROMPT,
                       "messages": [{"role": "user", "content": user}]})
             if not r.ok:
                 raise RuntimeError(f"HTTP {r.status_code}: {r.text[:120]}")
