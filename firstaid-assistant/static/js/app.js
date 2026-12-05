@@ -139,7 +139,7 @@
       nodes.push(el("div", { class: "answer-foot" },
         el("button", { class: "btn small ghost", type: "button", onclick: () => speak(holder.dataset.speech) }, "Read aloud"),
         el("button", { class: "btn small ghost", type: "button", onclick: () => speechSynthesis && speechSynthesis.cancel() }, "Stop"),
-        el("span", {}, d.mode === "llm" ? "AI summary + verified guide" : "Verified guide"), " · ", d.disclaimer));
+        el("span", {}, d.mode === "llm" ? "AI summary + verified guide" : "Verified guide" + (d.ai_note ? " (AI: " + d.ai_note + ")" : "")), " · ", d.disclaimer));
     } else {
       const cls = d.status === "emergency_generic" ? "notice error" : "notice";
       body.append(el("div", { class: cls }, d.message || "Something went wrong."));
