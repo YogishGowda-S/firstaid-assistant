@@ -191,6 +191,8 @@ def create_app(db_path=None, llm=None):
         summary = llm_client.summarise(query, payload)
         if summary:
             res.update(ai_summary=summary, mode="llm")
+        elif llm_client.enabled:
+            res["ai_note"] = getattr(llm_client, "last_error", None) or "summary unavailable"
         log(query, "ok", slug, res["emergency"]["active"], res["mode"])
         return jsonify(res)
 
