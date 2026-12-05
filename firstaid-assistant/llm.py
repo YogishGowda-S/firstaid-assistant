@@ -32,24 +32,37 @@ Rules you must follow:
 - Plain text only. No lists, no markdown, no headings.
 - If the person describes a baby or child, keep to the guidance for that age group in the JSON."""
 
-BLOCKED = re.compile(
-    r"\b(induce vomiting|make (him|her|them|you) vomit|butter|toothpaste|bleach|ice (directly|on the burn)|"
-    r"you (have|probably have|likely have|might have)\b|diagnos\w+|"
-    r"\d+\s?(mg|ml|mcg|g|tablets?|pills?|capsules?)\b|\bdose\b|\bdosage\b|antibiotic\w*|"
-    r"apply (oil|honey|turmeric|ghee)|home remed\w+)\b", re.I)
+# Always blocked: diagnoses, doses, drugs, vomiting advice.
+BLOCKED_ALWAYS = re.compile(
+    r"\b(induce vomiting|make (him|her|them|you) vomit|you (have|probably have|likely have|might have)\b|diagnos\w+|"
+    r"\d+\s?(mg|ml|mcg|g|tablets?|pills?|capsules?)\b|dose|dosage|antibiotic\w*|"
+    r"apply (oil|honey|turmeric|ghee))", re.I)
+# Risky remedies: blocked unless the text clearly says NOT to use them.
+REMEDY = re.compile(r"\b(butter|toothpaste|bleach|ice|home remed\w+)\b", re.I)
+NEGATION = re.compile(r"\b(not|dont|don't|never|avoid|without|no|instead of)\b", re.I)
+
+
+def safety_reason(text, emergency=False):
+    """Return None if the summary is safe, otherwise a short reason."""
+    if not text or not isinstance(text, str):
+        return "empty reply"
+    t = text.strip()
+    if len(t.split()) > 110 or len(t) < 20:
+        return "wrong length"
+    m = BLOCKED_ALWAYS.search(t)
+    if m:
+        return f"blocked phrase '{m.group(0)[:30]}'"
+    for m in REMEDY.finditer(t):
+        before = t[max(0, m.start() - 45):m.start()]
+        if not NEGATION.search(before):
+            return f"remedy word '{m.group(0)}' without a warning"
+    if emergency and not re.search(r"\b(call|emergency|ambulance|112|911|999|000|108)\b", t, re.I):
+        return "emergency summary did not tell the reader to call"
+    return None
 
 
 def is_safe_summary(text, emergency=False):
-    if not text or not isinstance(text, str):
-        return False
-    t = text.strip()
-    if len(t.split()) > 110 or len(t) < 20:
-        return False
-    if BLOCKED.search(t):
-        return False
-    if emergency and not re.search(r"\b(call|emergency|ambulance|112|911|999|000|108)\b", t, re.I):
-        return False
-    return True
+    return safety_reason(text, emergency) is None
 
 
 class LLMClient:
@@ -60,6 +73,7 @@ class LLMClient:
         self.model = (env.get("LLM_MODEL") or "").strip()
         self.base_url = (env.get("LLM_BASE_URL") or "").strip().rstrip("/")
         self.timeout = float(env.get("LLM_TIMEOUT") or 20)
+        self.last_error = None
         if self.provider == "openai":
             self.base_url = self.base_url or "https://api.openai.com/v1"
             self.model = self.model or "gpt-4o-mini"
@@ -83,6 +97,7 @@ class LLMClient:
 
     def summarise(self, query, payload):
         """Return a safe plain-language summary, or None (caller falls back to basic mode)."""
+        self.last_error = None
         if not self.enabled:
             return None
         user = f"Person's description: {query}\n\nVERIFIED GUIDANCE (JSON):\n{json.dumps(payload, ensure_ascii=False)}"
@@ -90,11 +105,14 @@ class LLMClient:
             text = self._call(user)
         except Exception as exc:  # network error, bad key, timeout ...
             log.warning("LLM call failed, using basic mode: %s", exc)
+            self.last_error = f"call failed ({str(exc)[:140]})"
             return None
         text = (text or "").strip()
-        if is_safe_summary(text, payload.get("emergency", False)):
+        reason = safety_reason(text, payload.get("emergency", False))
+        if reason is None:
             return text
-        log.warning("LLM output rejected by safety filter; using basic mode.")
+        log.warning("LLM output rejected by safety filter (%s); using basic mode.", reason)
+        self.last_error = f"summary rejected: {reason}"
         return None
 
     def _call(self, user):
@@ -105,13 +123,15 @@ class LLMClient:
             r = requests.post(f"{self.base_url}/chat/completions", headers=headers, timeout=self.timeout, json={
                 "model": self.model, "temperature": 0.2, "max_tokens": 200,
                 "messages": [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": user}]})
-            r.raise_for_status()
+            if not r.ok:
+                raise RuntimeError(f"HTTP {r.status_code}: {r.text[:120]}")
             return r.json()["choices"][0]["message"]["content"]
         if self.provider == "anthropic":
             r = requests.post(f"{self.base_url}/v1/messages", timeout=self.timeout, headers={
                 "x-api-key": self.api_key, "anthropic-version": "2023-06-01", "content-type": "application/json"},
                 json={"model": self.model, "max_tokens": 200, "temperature": 0.2, "system": SYSTEM_PROMPT,
                       "messages": [{"role": "user", "content": user}]})
-            r.raise_for_status()
+            if not r.ok:
+                raise RuntimeError(f"HTTP {r.status_code}: {r.text[:120]}")
             return "".join(b.get("text", "") for b in r.json().get("content", []))
         raise ValueError(f"Unknown LLM_PROVIDER '{self.provider}'")
